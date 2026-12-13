@@ -119,6 +119,18 @@ body {
 }
 .opt.left { justify-self: start; margin-left: 4vw; }
 .opt.right { justify-self: end; margin-right: 4vw; }
+.feedback {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 7vh;
+  text-align: center;
+  font-size: clamp(18px, 1.8vw, 24px);
+  color: #1c1e21;
+}
+.feedback p { margin: 0 0 8px; }
+.feedback .hint { font-size: 0.8em; color: #6b7280; }
+.feedback[hidden] { display: none; }
 .key {
   display: inline-block;
   min-width: 1.6em;

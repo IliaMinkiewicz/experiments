@@ -145,6 +145,31 @@ async function runTrial(trial, session, block, index, isPractice) {
   });
   backup();
   sendPart(session.session, false); // очередная порция, если набралось CONFIG.chunkSize новых проб
+  if (isPractice) await showMajority(trial);
+}
+
+// После тренировочной пробы на том же экране: какой ответ выбрало большинство (не оценка правильности),
+// дальше — по нажатию пробела.
+async function showMajority(trial) {
+  const popular = trial.options.filter((o) => o.role.startsWith("correct"))
+    .sort((a, b) => a.role.localeCompare(b.role)).map((o) => o.word);
+  $("feedback").innerHTML = TEXTS.majority(popular) + `<p class="hint">${TEXTS.spaceHint}</p>`;
+  $("feedback").hidden = false;
+  await waitSpace();
+  $("feedback").hidden = true;
+}
+
+function waitSpace() {
+  return new Promise((resolve) => {
+    const onKey = (e) => {
+      if (e.code !== "Space" || e.repeat) return;
+      e.preventDefault();
+      window.removeEventListener("keydown", onKey);
+      resolve();
+    };
+    window.addEventListener("keydown", onKey);
+    if (AUTO) setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })), 0);
+  });
 }
 
 // ---------- Ход эксперимента ----------
@@ -161,13 +186,7 @@ async function run() {
       await message(TEXTS[block.task], TEXTS.startButton);
       if (block.practice.length) {
         await message(TEXTS.practiceStart, TEXTS.startButton);
-        for (let i = 0; i < block.practice.length; i++) {
-          await runTrial(block.practice[i], session, block, i, true);
-          // после тренировочной пробы — какой ответ выбрало большинство (не оценка правильности)
-          const popular = block.practice[i].options.filter((o) => o.role.startsWith("correct"))
-            .sort((a, b) => a.role.localeCompare(b.role)).map((o) => o.word);
-          await message(TEXTS.majority(popular), TEXTS.continueButton);
-        }
+        for (let i = 0; i < block.practice.length; i++) await runTrial(block.practice[i], session, block, i, true);
         await message(TEXTS.practiceEnd, TEXTS.startButton);
       }
       for (let i = 0; i < block.trials.length; i++) await runTrial(block.trials[i], session, block, i, false);
