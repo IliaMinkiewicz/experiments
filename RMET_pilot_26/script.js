@@ -161,7 +161,13 @@ async function run() {
       await message(TEXTS[block.task], TEXTS.startButton);
       if (block.practice.length) {
         await message(TEXTS.practiceStart, TEXTS.startButton);
-        for (let i = 0; i < block.practice.length; i++) await runTrial(block.practice[i], session, block, i, true);
+        for (let i = 0; i < block.practice.length; i++) {
+          await runTrial(block.practice[i], session, block, i, true);
+          // после тренировочной пробы — какой ответ выбрало большинство (не оценка правильности)
+          const popular = block.practice[i].options.filter((o) => o.role.startsWith("correct"))
+            .sort((a, b) => a.role.localeCompare(b.role)).map((o) => o.word);
+          await message(TEXTS.majority(popular), TEXTS.continueButton);
+        }
         await message(TEXTS.practiceEnd, TEXTS.startButton);
       }
       for (let i = 0; i < block.trials.length; i++) await runTrial(block.trials[i], session, block, i, false);
@@ -385,6 +391,7 @@ function preload(paths) {
 function allImages() {
   const paths = Object.keys(STIMULI).map((id) => STIMULI[id].image);
   ["direct", "reverse"].forEach((task) => (PRACTICE[task] || []).forEach((item) => { if (item.image) paths.push(item.image); }));
+  paths.push("STIMULI/example/E1.png"); // пример пробы в инструкциях
   return [...new Set(paths)];
 }
 

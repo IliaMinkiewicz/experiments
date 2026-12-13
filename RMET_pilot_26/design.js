@@ -71,16 +71,30 @@
     return opts;
   }
 
-  // Четыре слова обратной задачи: два правильных — на пару позиций pair, два дистрактора — на остальные.
-  function reverseOptions(item, pair, rand) {
+  // Четыре слова обратной задачи. slot = {pair, cflip, dflip}: два правильных ответа — на пару позиций pair
+  // (cflip = 1 меняет их местами), два дистрактора — на две оставшиеся позиции (dflip = 1 меняет их местами).
+  function reverseOptions(item, slot) {
     const opts = new Array(4);
-    const cs = shuffle(item.reverse.correct.map((w, i) => ({ word: w, role: "correct" + (i + 1) })), rand);
-    opts[pair[0]] = cs[0];
-    opts[pair[1]] = cs[1];
-    const free = [0, 1, 2, 3].filter((p) => p !== pair[0] && p !== pair[1]);
-    const ds = shuffle(item.reverse.distractors.map((w, i) => ({ word: w, role: "distractor" + (i + 1) })), rand);
-    free.forEach((p, i) => { opts[p] = ds[i]; });
+    const [a, b] = slot.cflip ? [slot.pair[1], slot.pair[0]] : slot.pair;
+    opts[a] = { word: item.reverse.correct[0], role: "correct1" };
+    opts[b] = { word: item.reverse.correct[1], role: "correct2" };
+    const free = [0, 1, 2, 3].filter((p) => p !== slot.pair[0] && p !== slot.pair[1]);
+    const [c, d] = slot.dflip ? [free[1], free[0]] : free;
+    opts[c] = { word: item.reverse.distractors[0], role: "distractor1" };
+    opts[d] = { word: item.reverse.distractors[1], role: "distractor2" };
     return opts;
+  }
+
+  // Слоты обратной задачи для блока из n проб: каждая из 6 пар позиций встречается n/6 раз; внутри пары
+  // в половине случаев правильные ответы (и отдельно дистракторы) меняются местами, поэтому каждое слово
+  // каждой роли стоит на каждой из 4 позиций одинаково часто (в блоке из 36 проб — по 9 раз).
+  const CFLIP = [0, 1, 0, 1, 0, 1];
+  const DFLIP = [0, 0, 1, 1, 1, 0];
+  function reverseSlots(n) {
+    return Array.from({ length: n }, (_, i) => {
+      const k = Math.floor(i / 6) % 6;
+      return { pair: PAIRS[i % 6], cflip: CFLIP[k], dflip: DFLIP[k] };
+    });
   }
 
   // Псевдослучайный порядок изображений: подряд не больше MAX_RUN изображений одного пола актёра
@@ -138,13 +152,13 @@
     const n = order.length;
     const slots = task === "direct"
       ? shuffle(Array.from({ length: n }, (_, i) => i % 4), rand)
-      : shuffle(Array.from({ length: n }, (_, i) => PAIRS[i % 6]), rand);
+      : shuffle(reverseSlots(n), rand);
     return order.map((id, i) => ({
       stim: id,
       image: stimuli[id].image,
       options: task === "direct"
         ? directOptions(stimuli[id], slots[i], rand)
-        : reverseOptions(stimuli[id], slots[i], rand),
+        : reverseOptions(stimuli[id], slots[i]),
     }));
   }
 
@@ -157,6 +171,20 @@
     const list = items || [];
     const ms = task === "direct" ? null : shuffle(MATCHINGS, rand);
     const slots = shuffle(list.map((_, i) => (ms ? ms[Math.floor(i / 2) % 3][i % 2] : i % 4)), rand);
+    if (ms) { // обратная задача: подобрать перестановки так, чтобы каждое слово каждой роли побывало на разных позициях
+      const n = slots.length;
+      const valid = [];
+      for (let mask = 0; mask < 1 << (2 * n); mask++) {
+        const ss = slots.map((pair, k) => ({ pair: pair, cflip: (mask >> (2 * k)) & 1, dflip: (mask >> (2 * k + 1)) & 1 }));
+        const spread = ["correct1", "correct2", "distractor1", "distractor2"].every((role) => {
+          const seen = ss.map((s) => reverseOptions({ reverse: { correct: ["c1", "c2"], distractors: ["d1", "d2"] } }, s).findIndex((o) => o.role === role));
+          return new Set(seen).size === Math.min(n, 4);
+        });
+        if (spread) valid.push(ss);
+      }
+      const chosen = valid.length ? valid[Math.floor(rand() * valid.length)] : slots.map((pair) => ({ pair: pair, cflip: 0, dflip: 0 }));
+      chosen.forEach((s, k) => { slots[k] = s; });
+    }
     return list.map((it, k) => {
       const item = it.stim ? stimuli[it.stim] : it;
       if (!item || !item[task]) throw new Error("Тренировочная проба " + (k + 1) + ": нет вариантов для задачи " + task);
@@ -165,7 +193,7 @@
         image: item.image,
         sex: item.sex,
         angle: item.angle,
-        options: task === "direct" ? directOptions(item, slots[k], rand) : reverseOptions(item, slots[k], rand),
+        options: task === "direct" ? directOptions(item, slots[k], rand) : reverseOptions(item, slots[k]),
       };
     });
   }

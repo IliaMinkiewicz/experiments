@@ -75,6 +75,14 @@ body {
 .card button.secondary { margin-right: 8px; color: #1c1e21; background: #fff; border-color: #d9dce1; }
 .card button.secondary:hover { border-color: #2b6cb0; }
 
+/* Пример пробы в инструкции задачи: уменьшенная копия экрана пробы. */
+.example { margin: 18px 0; padding: 16px; background: #fff; border: 1px solid #d9dce1; border-radius: 8px; }
+.ex-board { display: grid; grid-template-columns: 1fr 1fr; row-gap: 10px; align-items: center; font-size: 15px; }
+.ex-stim { grid-column: 1 / span 2; justify-self: center; width: min(100%, 340px); height: auto; display: block; }
+.ex-opt.left { justify-self: start; }
+.ex-opt.right { justify-self: end; }
+.example figcaption { margin-top: 10px; text-align: center; font-size: 13px; color: #6b7280; }
+
 /* Пробы: белый фон, ответ клавишами 1–4; курсор мыши на время пробы скрыт. */
 .center-screen, .trial-screen {
   min-height: 100vh;
