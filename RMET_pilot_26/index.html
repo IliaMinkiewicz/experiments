@@ -69,7 +69,7 @@
     <p id="full-text"></p>
     <p id="load-status" class="muted small"></p>
     <button id="b-retry" class="secondary" hidden>Загрузить ещё раз</button>
-    <button id="b-full" class="primary" disabled>Начать</button>
+    <p id="full-hint" class="space-hint"></p>
   </div>
 </section>
 
@@ -78,7 +78,7 @@
   <div class="card">
     <div id="msg-body" class="text"></div>
     <p id="msg-status" class="muted small"></p>
-    <button id="b-msg" class="primary">Продолжить</button>
+    <p id="msg-hint" class="space-hint"></p>
   </div>
 </section>
 
@@ -89,6 +89,7 @@
 
 <!-- Проба: изображение и четыре слова по углам с номерами клавиш 1–4 -->
 <section id="screen-trial" class="screen trial-screen" hidden>
+  <div class="task-title" id="task-title"></div>
   <div class="board">
     <div class="opt left" id="o0"><span class="key">1</span><span class="word" id="w0"></span></div>
     <div class="opt right" id="o1"><span class="key">2</span><span class="word" id="w1"></span></div>

@@ -68,21 +68,15 @@ function show(id) {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
 
-// Экран с текстом и кнопкой; возвращает обещание, которое выполнится по нажатию кнопки.
-function message(html, buttonText, withStatus) {
+// Экран с текстом; возвращает обещание, которое выполнится по нажатию пробела.
+function message(html, hint, withStatus) {
   $("msg-body").innerHTML = html;
-  $("b-msg").textContent = buttonText || TEXTS.continueButton;
+  $("msg-hint").textContent = hint || TEXTS.continueHint;
   $("msg-status").textContent = "";
   statusTarget = withStatus ? "msg-status" : null;
   renderStatus();
   show("screen-msg");
-  return new Promise((resolve) => {
-    $("b-msg").onclick = () => {
-      $("b-msg").onclick = null;
-      resolve();
-    };
-    if (AUTO) setTimeout(() => $("b-msg").click(), 0);
-  });
+  return waitSpace();
 }
 
 // ---------- Клавиатура ----------
@@ -114,6 +108,7 @@ async function runTrial(trial, session, block, index, isPractice) {
   // Фиксационный крест, затем изображение и четыре слова.
   show("screen-fix");
   await sleep(AUTO ? 1 : CONFIG.fixationMs);
+  $("task-title").textContent = TEXTS.taskTitle[block.task]; // напоминание, какое задание идёт
   $("stim").replaceChildren(state.images[trial.image]);
   trial.options.forEach((option, pos) => { $("w" + pos).textContent = option.word; });
   await nextFrame();
@@ -153,7 +148,7 @@ async function runTrial(trial, session, block, index, isPractice) {
 async function showMajority(trial) {
   const popular = trial.options.filter((o) => o.role.startsWith("correct"))
     .sort((a, b) => a.role.localeCompare(b.role)).map((o) => o.word);
-  $("feedback").innerHTML = TEXTS.majority(popular) + `<p class="hint">${TEXTS.spaceHint}</p>`;
+  $("feedback").innerHTML = TEXTS.majority(popular) + `<p class="hint">${TEXTS.continueHint}</p>`;
   $("feedback").hidden = false;
   await waitSpace();
   $("feedback").hidden = true;
@@ -181,13 +176,13 @@ async function run() {
     if (session.session < state.startSession) continue;
     state.session = session.session;
     state.sessionStarted = new Date().toISOString();
-    if (session.session === 1) await message(TEXTS.overview, TEXTS.continueButton); // общая инструкция
+    if (session.session === 1) await message(TEXTS.overview, TEXTS.continueHint); // общая инструкция
     for (const block of session.blocks) {
-      await message(TEXTS[block.task], TEXTS.startButton);
+      await message(TEXTS[block.task], TEXTS.startHint);
       if (block.practice.length) {
-        await message(TEXTS.practiceStart, TEXTS.startButton);
+        await message(TEXTS.practiceStart, TEXTS.startHint);
         for (let i = 0; i < block.practice.length; i++) await runTrial(block.practice[i], session, block, i, true);
-        await message(TEXTS.practiceEnd, TEXTS.startButton);
+        await message(TEXTS.practiceEnd, TEXTS.startHint);
       }
       for (let i = 0; i < block.trials.length; i++) await runTrial(block.trials[i], session, block, i, false);
     }
@@ -195,7 +190,7 @@ async function run() {
     sendWhole(session.session);      // и цельный файл сессии
     retryFailed();
     saveProgress(session.session);
-    if (session.session < 4) await message(TEXTS.pause(session.session), TEXTS.continueButton, true);
+    if (session.session < 4) await message(TEXTS.pause(session.session), TEXTS.continueHint, true);
   }
   await finish();
 }
@@ -514,17 +509,33 @@ async function begin(pid) {
   }
 }
 
-// Расписание участника и экран перехода в полноэкранный режим; кнопка «Начать» включается, когда загружены изображения.
+// Расписание участника и экран перехода в полноэкранный режим; начать можно пробелом, когда загружены изображения.
 async function prepare(note) {
   state.plan = Design.groupPlan(state.group);
   state.schedule = Design.buildSchedule(state.pid, state.group, STIMULI, LISTS, PRACTICE);
   $("full-text").textContent = (note ? note + " " : "") + TEXTS.fullscreen;
+  $("full-hint").textContent = "";
   $("b-retry").hidden = true;
   show("screen-full");
   const failed = await loader.promise;
-  if (failed.length) $("b-retry").hidden = false;
-  else $("b-full").disabled = false;
+  if (failed.length) {
+    $("b-retry").hidden = false;
+    return failed;
+  }
+  if (!AUTO) { // в автопрогоне эксперимент запускается сам
+    $("full-hint").textContent = TEXTS.startHint;
+    waitSpace().then(startExperiment);
+  }
   return failed;
+}
+
+// Пробел на экране перехода: полноэкранный режим и начало эксперимента.
+async function startExperiment() {
+  const page = document.documentElement;
+  if (page.requestFullscreen) {
+    try { await page.requestFullscreen(); } catch (e) { /* продолжаем без полноэкранного режима */ }
+  }
+  run();
 }
 
 // ---------- Кнопки и поля ----------
@@ -581,14 +592,6 @@ $("b-retry").addEventListener("click", () => {
   $("b-retry").hidden = true;
   preload(loader.failed.slice());
   prepare();
-});
-
-$("b-full").addEventListener("click", async () => {
-  const page = document.documentElement;
-  if (page.requestFullscreen) {
-    try { await page.requestFullscreen(); } catch (e) { /* продолжаем без полноэкранного режима */ }
-  }
-  run();
 });
 
 // Запасной способ сохранить данные: файл CSV на компьютер участника.
